@@ -30,20 +30,24 @@
             (<> clauses (list cnf)))
         (format stream "~&p cnf ~A ~A" (length variables) (length clauses))
 
-        (iter (for c in clauses)
-              (ematch c
-                ((or (list* 'or terms)
-                     (<> terms (list c)))
-                 (when (<= 3 *verbosity*)
-                   (format stream "~&c ~a" c))
-                 (format stream "~&~{~a ~}0"
-                         (iter (for term in terms)
-                               (collect
-                                   (ematch term
-                                     ((list 'not atom)
-                                      (- (1+ (position atom variables))))
-                                     (atom
-                                      (1+ (position atom variables))))))))))
+	(let ((var-indices (make-hash-table)))
+	  (iter (for i from 1)
+		(for v in-vector variables)
+		(setf (gethash v var-indices) i))
+          (iter (for c in clauses)
+		(ematch c
+			((or (list* 'or terms)
+			     (<> terms (list c)))
+			 (when (<= 3 *verbosity*)
+			   (format stream "~&c ~a" c))
+			 (format stream "~&~{~a ~}0"
+				 (iter (for term in terms)
+				       (collect
+					(ematch term
+						((list 'not atom)
+						 (- (gethash atom var-indices)))
+						(atom
+						 (gethash atom var-indices))))))))))
         (fresh-line stream))))))
 
 
