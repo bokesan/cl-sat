@@ -193,6 +193,16 @@ only at the leaf nodes. Calls expand-extensions internally."
   (sort (copy-list forms)
         #'clause<))
 
+(defun contains-form-and-negation-p (forms)
+  "Do forms contain a both a form and its negation?
+E.g.: (... X ... (not X) ...)"
+  (let ((negated (make-hash-table :test 'equal)))
+    ;; build set of negated forms
+    (iter (for form in forms)
+	  (match form
+	    ((list 'not subform) (setf (gethash subform negated) t))))
+    (member-if #'(lambda (form) (gethash form negated)) forms)))
+
 (defun simplify-nnf (form)
   "Remove some obvious constants / conflicts in the form. The result does not contain:
 Single compound forms:
@@ -218,13 +228,7 @@ Duplicated forms:
        (cond
          ((member '(or) rest :test 'equal)
           '(or))
-         ((iter outer
-                (for (c1 . rest2) on rest)
-                (iter (for c2 in rest2)
-                      (in outer
-                          (thereis
-                           (match c2
-                             ((list 'not (equal c1)) t))))))
+         ((contains-form-and-negation-p rest)
           '(or))
          (t
           (match (remove-duplicates rest :test 'equal)
@@ -241,14 +245,7 @@ Duplicated forms:
        (cond
          ((member '(and) rest :test 'equal)
           '(and))
-         ((iter outer
-                (for (c1 . rest2) on rest)
-                (iter (for c2 in rest2)
-                      (in outer
-                          (thereis
-                           (match c2
-                             ((list 'not (equal c1)) t))))))
-          ;; (or ... A ... (not A) ...)
+         ((contains-form-and-negation-p rest)
           '(and))
          (t
           (match (remove-duplicates rest :test 'equal)
